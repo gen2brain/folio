@@ -1,6 +1,9 @@
 package raster
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 func TestBlendComponents(t *testing.T) {
 	for _, tc := range []struct {
@@ -191,5 +194,83 @@ func TestUnpremultiplyTable(t *testing.T) {
 				t.Fatalf("alpha %d sample %d unpremultiplies to %d, want %d", a, v, out[0], want)
 			}
 		}
+	}
+}
+
+// TestBlendOverNormalExact holds the Normal blend of a group to the per pixel
+// formula over every source alpha and constant alpha, onto backdrops with and
+// without an alpha channel.
+func TestBlendOverNormalExact(t *testing.T) {
+	for _, dalpha := range []bool{false, true} {
+		for _, alpha := range []uint8{1, 77, 128, 254, 255} {
+			src := NewPixmap(ModelRGB, 256, 3, true)
+			for y := range 3 {
+				row := src.Row(y)
+				for x := range 256 {
+					a := uint8(x)
+					copy(row[x*4:], []uint8{mul255(uint8(y*90), a), mul255(200, a), a / 3, a})
+				}
+			}
+			dst := NewPixmap(ModelRGB, 256, 3, dalpha)
+			want := NewPixmap(ModelRGB, 256, 3, dalpha)
+			for i := range dst.Samples {
+				dst.Samples[i] = uint8(i * 7)
+				want.Samples[i] = uint8(i * 7)
+			}
+			dn := want.Comps()
+			for y := range 3 {
+				d, s := want.Row(y), src.Row(y)
+				for x := range 256 {
+					a := mul255(s[x*4+3], alpha)
+					if a == 0 {
+						continue
+					}
+					p, isa := d[x*dn:], 255-uint32(a)
+					for c := range 3 {
+						p[c] = div255(uint32(mul255(s[x*4+c], alpha))*255 + uint32(p[c])*isa)
+					}
+					if dalpha {
+						p[3] = div255(uint32(a)*255 + uint32(p[3])*isa)
+					}
+				}
+			}
+			dst.BlendOver(src, alpha, BlendNormal)
+			for i := range dst.Samples {
+				if dst.Samples[i] != want.Samples[i] {
+					t.Fatalf("alpha %d, backdrop alpha %v: sample %d is %d, want %d",
+						alpha, dalpha, i, dst.Samples[i], want.Samples[i])
+				}
+			}
+		}
+	}
+}
+
+// BenchmarkBlendOver composites a page sized group of clear, opaque and
+// partly covered runs, the mix a transparency group leaves.
+func BenchmarkBlendOver(b *testing.B) {
+	const w, h = 1275, 1650
+	src := NewPixmap(ModelRGB, w, h, true)
+	for y := range h {
+		row := src.Row(y)
+		for x := range w {
+			var a uint8
+			switch k := (x/16 + y/8) % 10; {
+			case k < 5:
+			case k < 8:
+				a = 255
+			default:
+				a = uint8(x*13 + y)
+			}
+			copy(row[x*4:], []uint8{mul255(uint8(x), a), mul255(uint8(y), a), mul255(90, a), a})
+		}
+	}
+	for _, alpha := range []uint8{255, 128} {
+		b.Run(fmt.Sprint(alpha), func(b *testing.B) {
+			dst := NewPixmap(ModelRGB, w, h, false)
+			dst.ClearWhite()
+			for b.Loop() {
+				dst.BlendOver(src, alpha, BlendNormal)
+			}
+		})
 	}
 }
