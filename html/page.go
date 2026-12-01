@@ -448,22 +448,15 @@ func (p *Page) ImageDPI(dpi float64) (*image.RGBA, error) {
 	if lim := p.doc.pixelLimit(); lim >= 0 && int64(w)*int64(h) > int64(lim) {
 		return nil, fmt.Errorf("%w: %dx%d is over the pixel limit of %d", ErrUnsupported, w, h, lim)
 	}
-	px := raster.NewPixmap(raster.ModelRGB, w, h, false)
+	// An opaque RGB pixmap with an alpha channel is laid out as image.RGBA is.
+	px := raster.NewPixmap(raster.ModelRGB, w, h, true)
 	px.ClearWhite()
 	dev := gfx.NewDrawDevice(px)
 	if err := p.Run(dev, p.Matrix(dpi)); err != nil {
 		return nil, err
 	}
 	dev.Close()
-	img := image.NewRGBA(image.Rect(0, 0, w, h))
-	for y := range h {
-		src := px.Samples[y*px.Stride:]
-		dst := img.Pix[y*img.Stride:]
-		for x := range w {
-			dst[x*4], dst[x*4+1], dst[x*4+2], dst[x*4+3] = src[x*3], src[x*3+1], src[x*3+2], 255
-		}
-	}
-	return img, nil
+	return &image.RGBA{Pix: px.Samples, Stride: px.Stride, Rect: image.Rect(0, 0, w, h)}, nil
 }
 
 // ImageBands renders the page as ImageDPI does, rows at a time, and hands

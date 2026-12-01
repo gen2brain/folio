@@ -322,6 +322,12 @@ func key(o Object) any {
 // Render draws the page into a new pixmap covering the page bounds under ctm,
 // with ctm mapping page space to device space.
 func (p *Page) Render(ctm raster.Matrix, o *Options) (*raster.Pixmap, error) {
+	return p.render(ctm, o, o.alpha())
+}
+
+// render is Render into a pixmap with an alpha channel when alpha is set,
+// cleared to opaque white unless the options ask for a clear background.
+func (p *Page) render(ctm raster.Matrix, o *Options, alpha bool) (*raster.Pixmap, error) {
 	x0, y0, x1, y1 := ctm.ApplyRect(p.Bounds()).Outer()
 	w, h := x1-x0, y1-y0
 	if w <= 0 || h <= 0 {
@@ -335,7 +341,7 @@ func (p *Page) Render(ctm raster.Matrix, o *Options) (*raster.Pixmap, error) {
 	if cs == nil || cs.N < 1 || cs.N > 4 || cs.N == 2 {
 		return nil, fmt.Errorf("%w: cannot render into %s", ErrUnsupported, csName(cs, "no color space"))
 	}
-	px := raster.NewPixmap(cs.Model(), w, h, o.alpha())
+	px := raster.NewPixmap(cs.Model(), w, h, alpha)
 	if px == nil {
 		return nil, fmt.Errorf("%w: %dx%d does not fit in memory", ErrUnsupported, w, h)
 	}
@@ -472,17 +478,28 @@ func (p *Page) drawBands(r image.Rectangle, ctm raster.Matrix, o *Options, rows 
 }
 
 // ImageDPI renders the page at a resolution in dots per inch.
-func (p *Page) ImageDPI(dpi float64) (*image.RGBA, error) {
-	px, err := p.Render(p.Matrix(dpi), nil)
+func (p *Page) ImageDPI(dpi float64) (*image.RGBA, error) { return p.rgba(p.Matrix(dpi), nil) }
+
+// rgba renders the page on white straight into the samples of an image: an
+// opaque RGB pixmap with an alpha channel is laid out as image.RGBA is.
+func (p *Page) rgba(ctm raster.Matrix, o *Options) (*image.RGBA, error) {
+	px, err := p.render(ctm, o, true)
 	if px == nil {
 		return nil, err
 	}
-	return toRGBA(px), err
+	return &image.RGBA{Pix: px.Samples, Stride: px.Stride, Rect: image.Rect(0, 0, px.W, px.H)}, err
 }
 
 // ImageOptions renders the page at a resolution into the standard library
 // image type that matches the options.
 func (p *Page) ImageOptions(dpi float64, o *Options) (image.Image, error) {
+	if !o.alpha() && o.colorSpace().Model() == raster.ModelRGB {
+		img, err := p.rgba(p.Matrix(dpi), o)
+		if img == nil {
+			return nil, err
+		}
+		return img, err
+	}
 	px, err := p.Render(p.Matrix(dpi), o)
 	if px == nil {
 		return nil, err
