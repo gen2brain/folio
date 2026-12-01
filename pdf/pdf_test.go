@@ -3586,3 +3586,30 @@ func slowFuzz(t *testing.T) func() {
 		}
 	}
 }
+
+// TestICCProfileCached reads an ICCBased space twice and gets the one profile
+// back, rather than reading the stream again for every operator that names it.
+func TestICCProfileCached(t *testing.T) {
+	icc := make([]byte, 128)
+	copy(icc[16:], "GRAY")
+	copy(icc[20:], "XYZ ")
+	copy(icc[36:], "acsp")
+	icc = binary.BigEndian.AppendUint32(icc, 1)
+	icc = append(icc, "kTRC"...)
+	icc = binary.BigEndian.AppendUint32(icc, 144)
+	icc = binary.BigEndian.AppendUint32(icc, 14)
+	icc = append(icc, "curv\x00\x00\x00\x00\x00\x00\x00\x01\x01\xcc"...) // gamma 1.8
+	d := buildPDF(t, []string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [] /Count 0 >>",
+		streamObj("/N 1", string(icc)),
+	})
+	cs := Array{Name("ICCBased"), Ref{Num: 3}}
+	a, b := d.colorSpace(cs, nil, 0), d.colorSpace(cs, nil, 0)
+	if a.ICC == nil {
+		t.Fatal("the gray profile was not read")
+	}
+	if a.ICC != b.ICC {
+		t.Error("the profile was read again")
+	}
+}
