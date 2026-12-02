@@ -3587,8 +3587,7 @@ func slowFuzz(t *testing.T) func() {
 	}
 }
 
-// TestICCProfileCached reads an ICCBased space twice and gets the one profile
-// back, rather than reading the stream again for every operator that names it.
+// TestICCProfileCached reads an ICCBased space twice and gets one profile back.
 func TestICCProfileCached(t *testing.T) {
 	icc := make([]byte, 128)
 	copy(icc[16:], "GRAY")

@@ -85,9 +85,6 @@ next:
 
 	RET
 
-	// A pixel of three or five bytes leaves the block's tail to the next
-	// load, which a whole block stored would stall until that store retires,
-	// so only the pixels this block holds go back.
 part:
 	VMOV V20.D[0], R11
 	MOVD R11, (R0)

@@ -197,9 +197,7 @@ func TestUnpremultiplyTable(t *testing.T) {
 	}
 }
 
-// TestBlendOverNormalExact holds the Normal blend of a group to the per pixel
-// formula over every source alpha and constant alpha, onto backdrops with and
-// without an alpha channel.
+// TestBlendOverNormalExact holds the Normal blend to the per pixel formula.
 func TestBlendOverNormalExact(t *testing.T) {
 	for _, dalpha := range []bool{false, true} {
 		for _, alpha := range []uint8{1, 77, 128, 254, 255} {

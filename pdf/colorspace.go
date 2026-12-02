@@ -214,8 +214,7 @@ func (d *Document) iccProfile(st *syntax.Stream, n int) *gfx.ICC {
 	return p
 }
 
-// maxICCBytes bounds the profiles a document keeps read, by the size of the
-// streams they came from: a profile's curves take up to six times that.
+// maxICCBytes bounds the size of the ICC streams a document keeps parsed.
 const maxICCBytes = 1 << 22
 
 // maxColorants is the most colorants a DeviceN may name, ISO 32000-2 Annex C.

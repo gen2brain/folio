@@ -141,8 +141,7 @@ func (p *Page) NaturalDPI() float64 { return 96 }
 // lengths are written in.
 func (p *Page) ImageDPI(dpi float64) (*image.RGBA, error) { return p.rgba(p.Matrix(dpi)) }
 
-// rgba renders the drawing on white straight into the samples of an image:
-// an opaque RGB pixmap with an alpha channel is laid out as image.RGBA is.
+// rgba renders the drawing on white into the samples of an image.
 func (p *Page) rgba(ctm raster.Matrix) (*image.RGBA, error) {
 	px, err := p.render(ctm, nil, true)
 	if px == nil {

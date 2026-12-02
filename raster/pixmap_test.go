@@ -647,6 +647,48 @@ func TestRowShrinker(t *testing.T) {
 	}
 }
 
+// TestFillImageOpaque checks that an opaque image fills a page with an alpha
+// channel as it fills one without, with every pixel left opaque.
+func TestFillImageOpaque(t *testing.T) {
+	rng := rand.New(rand.NewPCG(5, 5))
+	for i := range 200 {
+		model := []Model{ModelGray, ModelRGB, ModelCMYK}[i%3]
+		w, h := 1+rng.IntN(40), 1+rng.IntN(40)
+		src := NewPixmap(model, w, h, false)
+		for k := range src.Samples {
+			src.Samples[k] = uint8(rng.IntN(256))
+		}
+		ctm := Matrix{A: 20 + rng.Float32()*150, D: -(20 + rng.Float32()*150), E: rng.Float32() * 30, F: 180}
+		if rng.IntN(3) == 0 {
+			ctm = Concat(ctm, Rotate(rng.Float64()*20-10))
+		}
+		inv, ok := ctm.Invert()
+		if !ok {
+			continue
+		}
+		inv = Concat(inv, Scale(float32(w), float32(h)))
+		smooth := rng.IntN(2) == 0
+		fill := func(alpha bool) *Pixmap {
+			dst := NewPixmap(model, 200, 200, alpha)
+			dst.ClearWhite()
+			r := NewRasterizer(200, 200)
+			var p Path
+			p.Rect(0, 0, 1, 1)
+			r.AddPath(&p, ctm)
+			r.FillImage(dst, src, inv, Paint{Alpha: 255}, smooth)
+			return dst
+		}
+		want, got := fill(false), fill(true)
+		n := model.Components()
+		for k := range 200 * 200 {
+			if !bytes.Equal(got.Samples[k*(n+1):k*(n+1)+n], want.Samples[k*n:k*n+n]) || got.Samples[k*(n+1)+n] != 255 {
+				t.Fatalf("image %d (%v, %dx%d, smooth %v): pixel %d is %v, want %v and opaque",
+					i, model, w, h, smooth, k, got.Samples[k*(n+1):k*(n+1)+n+1], want.Samples[k*n:k*n+n])
+			}
+		}
+	}
+}
+
 // TestFillImageRows checks that an image filled from a window of its rows,
 // with the margin the draw device keeps, is the image filled whole.
 func TestFillImageRows(t *testing.T) {

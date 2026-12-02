@@ -111,9 +111,7 @@ func (p *Pixmap) BlendOver(src *Pixmap, alpha uint8, mode BlendMode) {
 	}
 }
 
-// normalRow is the Normal blend of one row of a group, the source's own
-// alpha scaled by the group's. A clear run is skipped and an opaque pixel at
-// full alpha is a copy, which between them is most of a group.
+// normalRow is the Normal blend of one row of a group.
 func (b *blender) normalRow(dst, src []uint8) {
 	n, pn, dn, sn, sa := b.n, b.pn, b.dn, b.sn, b.sa
 	alpha := b.alpha

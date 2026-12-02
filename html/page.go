@@ -448,7 +448,6 @@ func (p *Page) ImageDPI(dpi float64) (*image.RGBA, error) {
 	if lim := p.doc.pixelLimit(); lim >= 0 && int64(w)*int64(h) > int64(lim) {
 		return nil, fmt.Errorf("%w: %dx%d is over the pixel limit of %d", ErrUnsupported, w, h, lim)
 	}
-	// An opaque RGB pixmap with an alpha channel is laid out as image.RGBA is.
 	px := raster.NewPixmap(raster.ModelRGB, w, h, true)
 	px.ClearWhite()
 	dev := gfx.NewDrawDevice(px)

@@ -71,6 +71,7 @@ type imageBlitter struct {
 	smooth   bool
 	stencil  bool
 	direct   bool
+	widen    bool
 	h, base  int
 }
 
@@ -80,6 +81,7 @@ func (b *imageBlitter) init(dst, src *Pixmap, inv Matrix, paint Paint, smooth bo
 	b.inv, b.alpha, b.smooth = inv, paint.Alpha, smooth
 	b.stencil = src.N == 0
 	b.direct = !b.stencil && !src.Alpha && !dst.Alpha && dst.N == src.N
+	b.widen = !b.stencil && !src.Alpha && dst.Alpha && dst.N == src.N
 	b.color = [5]uint8{}
 	copy(b.color[:min(len(paint.Color), dst.N)], paint.Color)
 	if dst.Alpha {
@@ -134,6 +136,11 @@ func (b *imageBlitter) blit(x, y, w int, flat uint8, cover []uint8) {
 	}
 	span := b.span[:w*sn]
 	b.sample(x, y, w, span)
+
+	if b.widen && flat == 255 && cover == nil && mask == nil {
+		widenRow(row[:w*n], span, sn)
+		return
+	}
 
 	for i := range w {
 		a := flat
@@ -579,3 +586,22 @@ func halveRow(dst, a, b []uint8, w, n int) {
 
 // Pixmap is the reduced image.
 func (s *Shrinker) Pixmap() *Pixmap { return s.out }
+
+// widenRow copies pixels of n components into pixels of n+1, the last opaque.
+func widenRow(dst, src []uint8, n int) {
+	if n == 3 {
+		for len(src) >= 3 && len(dst) >= 4 {
+			d, s := dst[:4:4], src[:3:3]
+			d[0], d[1], d[2], d[3] = s[0], s[1], s[2], 255
+			dst, src = dst[4:], src[3:]
+		}
+		return
+	}
+	for len(src) >= n && len(dst) > n {
+		for c, v := range src[:n] {
+			dst[c] = v
+		}
+		dst[n] = 255
+		dst, src = dst[n+1:], src[n:]
+	}
+}

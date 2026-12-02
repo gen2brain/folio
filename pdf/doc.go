@@ -47,8 +47,7 @@ type Document struct {
 	contents   map[*syntax.Stream]*content
 	contentOps int
 
-	// iccs holds the profile each ICCBased stream read as, nil for one that
-	// says nothing sRGB does not; iccBytes the size of those streams.
+	// iccs holds the parsed profile of each ICCBased stream, iccBytes their size.
 	iccs     map[*syntax.Stream]*gfx.ICC
 	iccBytes int
 

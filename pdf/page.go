@@ -480,8 +480,7 @@ func (p *Page) drawBands(r image.Rectangle, ctm raster.Matrix, o *Options, rows 
 // ImageDPI renders the page at a resolution in dots per inch.
 func (p *Page) ImageDPI(dpi float64) (*image.RGBA, error) { return p.rgba(p.Matrix(dpi), nil) }
 
-// rgba renders the page on white straight into the samples of an image: an
-// opaque RGB pixmap with an alpha channel is laid out as image.RGBA is.
+// rgba renders the page on white into the samples of an image.
 func (p *Page) rgba(ctm raster.Matrix, o *Options) (*image.RGBA, error) {
 	px, err := p.render(ctm, o, true)
 	if px == nil {
