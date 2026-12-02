@@ -189,16 +189,34 @@ func (d *Document) iccProfile(st *syntax.Stream, n int) *gfx.ICC {
 	if n != 1 && n != 3 {
 		return nil
 	}
+	d.mu.Lock()
+	p, ok := d.iccs[st]
+	d.mu.Unlock()
+	if ok {
+		return p
+	}
 	data, err := st.Data()
 	if err != nil {
 		return nil
 	}
-	p := gfx.ParseICC(data)
-	if p == nil || p.Components() != n {
-		return nil
+	if p = gfx.ParseICC(data); p != nil && p.Components() != n {
+		p = nil
 	}
+	d.mu.Lock()
+	if _, ok := d.iccs[st]; !ok && d.iccBytes+len(data) <= maxICCBytes {
+		if d.iccs == nil {
+			d.iccs = map[*syntax.Stream]*gfx.ICC{}
+		}
+		d.iccs[st] = p
+		d.iccBytes += len(data)
+	}
+	d.mu.Unlock()
 	return p
 }
+
+// maxICCBytes bounds the profiles a document keeps read, by the size of the
+// streams they came from: a profile's curves take up to six times that.
+const maxICCBytes = 1 << 22
 
 // maxColorants is the most colorants a DeviceN may name, ISO 32000-2 Annex C.
 const maxColorants = 32

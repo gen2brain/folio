@@ -73,11 +73,31 @@ ldone:
 	VUSHR $8, V17.H8, V17.H8
 
 	VUZP1 V17.B16, V16.B16, V20.B16
+	CMP   $16, R7
+	BNE   part
 	VST1  [V20.B16], (R0)
 
+next:
 	ADD  R7, R0, R0
 	ADD  R6, R2, R2
 	SUB  $1, R5, R5
 	CBNZ R5, loop
 
 	RET
+
+	// A pixel of three or five bytes leaves the block's tail to the next
+	// load, which a whole block stored would stall until that store retires,
+	// so only the pixels this block holds go back.
+part:
+	VMOV V20.D[0], R11
+	MOVD R11, (R0)
+	CMP  $12, R7
+	BNE  part10
+	VMOV V20.S[2], R11
+	MOVW R11, 8(R0)
+	B    next
+
+part10:
+	VMOV V20.H[4], R11
+	MOVH R11, 8(R0)
+	B    next

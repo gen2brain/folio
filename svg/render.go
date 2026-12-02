@@ -46,6 +46,12 @@ func (o *Options) flatness() float32 {
 
 // Render draws the page into a pixmap, with ctm mapping the drawing onto it.
 func (p *Page) Render(ctm raster.Matrix, o *Options) (*raster.Pixmap, error) {
+	return p.render(ctm, o, o.alpha())
+}
+
+// render is Render into a pixmap with an alpha channel when alpha is set,
+// cleared to opaque white unless the options ask for a clear background.
+func (p *Page) render(ctm raster.Matrix, o *Options, alpha bool) (*raster.Pixmap, error) {
 	x0, y0, x1, y1 := ctm.ApplyRect(p.Bounds()).Outer()
 	w, h := x1-x0, y1-y0
 	if w <= 0 || h <= 0 {
@@ -54,7 +60,7 @@ func (p *Page) Render(ctm raster.Matrix, o *Options) (*raster.Pixmap, error) {
 	if lim := o.pixelLimit(); lim >= 0 && int64(w)*int64(h) > int64(lim) {
 		return nil, fmt.Errorf("%w: %dx%d is over the pixel limit of %d", ErrUnsupported, w, h, lim)
 	}
-	px := raster.NewPixmap(gfx.DeviceRGB.Model(), w, h, o.alpha())
+	px := raster.NewPixmap(gfx.DeviceRGB.Model(), w, h, alpha)
 	if px == nil {
 		return nil, fmt.Errorf("%w: %dx%d does not fit in memory", ErrUnsupported, w, h)
 	}
@@ -133,12 +139,16 @@ func (p *Page) NaturalDPI() float64 { return 96 }
 
 // ImageDPI renders the drawing at a resolution, where 96 is the pixel its
 // lengths are written in.
-func (p *Page) ImageDPI(dpi float64) (*image.RGBA, error) {
-	px, err := p.Render(p.Matrix(dpi), nil)
+func (p *Page) ImageDPI(dpi float64) (*image.RGBA, error) { return p.rgba(p.Matrix(dpi)) }
+
+// rgba renders the drawing on white straight into the samples of an image:
+// an opaque RGB pixmap with an alpha channel is laid out as image.RGBA is.
+func (p *Page) rgba(ctm raster.Matrix) (*image.RGBA, error) {
+	px, err := p.render(ctm, nil, true)
 	if px == nil {
 		return nil, err
 	}
-	return gfx.ToRGBA(px), err
+	return &image.RGBA{Pix: px.Samples, Stride: px.Stride, Rect: image.Rect(0, 0, px.W, px.H)}, err
 }
 
 // Decode reads a drawing and renders it at the size it asks to be.
@@ -200,11 +210,7 @@ func (p *Page) ImageSize(w, h int) (*image.RGBA, error) {
 		s := min(sx, sy)
 		sx, sy = s, s
 	}
-	px, err := p.Render(raster.Scale(sx, sy), nil)
-	if px == nil {
-		return nil, err
-	}
-	return gfx.ToRGBA(px), err
+	return p.rgba(raster.Scale(sx, sy))
 }
 
 // RenderTo draws the drawing into a destination the caller owns, with ctm

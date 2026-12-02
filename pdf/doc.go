@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gen2brain/folio/gfx"
 	"github.com/gen2brain/folio/raster"
 	"github.com/gen2brain/folio/syntax"
 )
@@ -45,6 +46,11 @@ type Document struct {
 	// contents holds the parsed form of a content stream run before.
 	contents   map[*syntax.Stream]*content
 	contentOps int
+
+	// iccs holds the profile each ICCBased stream read as, nil for one that
+	// says nothing sRGB does not; iccBytes the size of those streams.
+	iccs     map[*syntax.Stream]*gfx.ICC
+	iccBytes int
 
 	// GlyphCacheBytes, ImageCacheBytes and ContentCacheOps bound the document's
 	// caches; zero is the default, negative is no cache.
@@ -135,6 +141,7 @@ func (d *Document) Close() error {
 	d.imageHead, d.imageTail, d.imageBytes = nil, nil, 0
 	d.layers, d.ocOff, d.fbFont, d.intent = nil, nil, nil, nil
 	d.ocmd, d.funcs = nil, nil
+	d.iccs, d.iccBytes = nil, 0
 	d.mu.Unlock()
 
 	d.errMu.Lock()

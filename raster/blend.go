@@ -84,6 +84,10 @@ func (p *Pixmap) BlendOver(src *Pixmap, alpha uint8, mode BlendMode) {
 	for y := y0; y < y1; y++ {
 		dst := p.Samples[(y-p.Y)*p.Stride+(x0-p.X)*dn:]
 		row := src.Samples[(y-src.Y)*src.Stride+(x0-src.X)*sn:]
+		if mode == BlendNormal {
+			b.normalRow(dst[:w*dn:w*dn], row[:w*sn:w*sn])
+			continue
+		}
 		for i := 0; i < w; {
 			if row[sa] == 0 {
 				if k := clearPixels(row[:(w-i)*sn], sn); k > 0 {
@@ -104,6 +108,48 @@ func (p *Pixmap) BlendOver(src *Pixmap, alpha uint8, mode BlendMode) {
 			dst, row = dst[k*dn:], row[k*sn:]
 			i += k
 		}
+	}
+}
+
+// normalRow is the Normal blend of one row of a group, the source's own
+// alpha scaled by the group's. A clear run is skipped and an opaque pixel at
+// full alpha is a copy, which between them is most of a group.
+func (b *blender) normalRow(dst, src []uint8) {
+	n, pn, dn, sn, sa := b.n, b.pn, b.dn, b.sn, b.sa
+	alpha := b.alpha
+	for len(src) >= sn && len(dst) >= dn {
+		if src[sa] == 0 {
+			if k := clearPixels(src, sn); k > 0 {
+				dst, src = dst[k*dn:], src[k*sn:]
+				continue
+			}
+		}
+		d, s := dst[:dn:dn], src[:sn:sn]
+		switch a := b.scale[s[sa]]; a {
+		case 0:
+		case 255:
+			for c := range n {
+				d[c] = s[c]
+			}
+			if b.dalpha {
+				d[pn] = 255
+			}
+		default:
+			isa := 255 - uint32(a)
+			if alpha == 255 {
+				for c := range n {
+					d[c] = div255(uint32(s[c])*255 + uint32(d[c])*isa)
+				}
+			} else {
+				for c := range n {
+					d[c] = div255(uint32(mul255(s[c], alpha))*255 + uint32(d[c])*isa)
+				}
+			}
+			if b.dalpha {
+				d[pn] = div255(uint32(a)*255 + uint32(d[pn])*isa)
+			}
+		}
+		dst, src = dst[dn:], src[sn:]
 	}
 }
 
@@ -163,27 +209,13 @@ type blender struct {
 	dalpha        bool
 }
 
+// pixel is the blend of one pixel in a mode other than Normal.
 func (b *blender) pixel(dst, src []uint8, a uint8) {
-	if b.mode == BlendNormal {
-		b.normal(dst, src, a)
-		return
-	}
 	if !b.dalpha || dst[b.pn] == 255 {
 		b.opaque(dst, src, a)
 		return
 	}
 	b.general(dst, src, a)
-}
-
-// normal composites one premultiplied pixel over another.
-func (b *blender) normal(dst, src []uint8, a uint8) {
-	isa := 255 - uint32(a)
-	for c := range b.n {
-		dst[c] = div255(uint32(mul255(src[c], b.alpha))*255 + uint32(dst[c])*isa)
-	}
-	if b.dalpha {
-		dst[b.pn] = div255(uint32(a)*255 + uint32(dst[b.pn])*isa)
-	}
 }
 
 // opaque is the blend against a backdrop that is already opaque, which is
