@@ -196,6 +196,33 @@ func TestDrawMaskOffTarget(t *testing.T) {
 	}
 }
 
+func TestDrawMaskOffClip(t *testing.T) {
+	p := NewPixmap(ModelGray, 40, 8, false)
+	p.ClearWhite()
+	clip := NewMask(10, 8)
+	clip.X = 20
+	for i := range clip.Samples {
+		clip.Samples[i] = 255
+	}
+	m := NewMask(6, 4)
+	for i := range m.Samples {
+		m.Samples[i] = 255
+	}
+	for _, x := range []int{0, 8, 13, 17, 22, 26, 34} {
+		m.X = x
+		p.DrawMask(m, Paint{Color: []uint8{0}, Alpha: 255, Clip: clip})
+	}
+	for x := range 40 {
+		want := uint8(255)
+		if x >= 20 && x < 30 {
+			want = 0
+		}
+		if got := p.Samples[x]; got != want {
+			t.Fatalf("pixel %d is %d, want %d", x, got, want)
+		}
+	}
+}
+
 func TestMulMask(t *testing.T) {
 	a := NewMask(4, 4)
 	for i := range a.Samples {

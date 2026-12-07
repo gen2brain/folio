@@ -190,6 +190,9 @@ func (b *solidBlitter) clipped(x, y, w int, flat uint8, cover []uint8) {
 		return
 	}
 	cx := x - b.clip.X
+	if cx <= -w {
+		return
+	}
 	if cx < 0 {
 		if cover != nil {
 			cover = cover[-cx:]
