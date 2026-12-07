@@ -27,7 +27,7 @@ func parseWOFF(data []byte) (*Font, error) {
 		return nil, fmt.Errorf("%w: %d tables", ErrInvalid, n)
 	}
 	total := be32(data, 16)
-	if total < 12 || total > maxWOFFBytes || total/maxWOFF2Ratio > len(data) {
+	if total < 12+16*n || total > maxWOFFBytes || total/maxWOFF2Ratio > len(data) {
 		return nil, fmt.Errorf("%w: %d bytes of sfnt", ErrInvalid, total)
 	}
 	if 44+20*n > len(data) {
