@@ -182,6 +182,7 @@ func (p *Page) RunContents(dev Device, ctm raster.Matrix) {
 
 	if data := p.Contents(); len(data) > 0 {
 		ip := p.newInterp(dev, ctm)
+		ip.page = true
 		ip.run(data)
 		ip.finish()
 	}

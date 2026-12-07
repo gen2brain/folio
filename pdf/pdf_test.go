@@ -1015,6 +1015,28 @@ func TestSharedOps(t *testing.T) {
 	}
 }
 
+// TestPageOps charges a page for the operators of a form it draws, and not for its own.
+func TestPageOps(t *testing.T) {
+	d := buildPDF(t, []string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R" +
+			" /Resources << /XObject << /F 5 0 R >> >> >>",
+		streamObj("", strings.Repeat("q Q ", 1000)+"/F Do"),
+		streamObj("/Type /XObject /Subtype /Form /BBox [0 0 10 10]", strings.Repeat("q Q ", 25)),
+	})
+	p, err := d.Page(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ip := p.newInterp(NewBBoxDevice(), raster.Identity)
+	ip.page = true
+	ip.run(p.Contents())
+	if *ip.ops != 50 {
+		t.Errorf("the page was charged %d operations, want the form's 50", *ip.ops)
+	}
+}
+
 // TestFunctionCache sets a color through one sampled function twenty thousand times.
 func TestFunctionCache(t *testing.T) {
 	samples := strings.Repeat("\x80\x40\x20", 65536)

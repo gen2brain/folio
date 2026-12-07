@@ -9,7 +9,7 @@ import (
 const (
 	maxNesting    = 16      // form XObjects, patterns and Type3 glyphs
 	maxOperands   = 64      // operands before an operator
-	maxOperations = 1 << 24 // operators run for one page
+	maxOperations = 1 << 24 // work one page may do past its own operators
 	maxGStack     = 64
 )
 
@@ -56,6 +56,7 @@ type interp struct {
 	// running is the form XObjects on the path from the page to here.
 	running []Ref
 	ops     *int64
+	page    bool
 }
 
 const (
@@ -121,7 +122,7 @@ func (ip *interp) run(data []byte) {
 			}
 			continue
 		}
-		if !ip.spend(1) {
+		if (!ip.page || ip.depth > 0) && !ip.spend(1) {
 			return
 		}
 		if kw == "BI" {
